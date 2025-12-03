@@ -1,0 +1,26 @@
+[
+  {
+    "device_id": "device-001",
+    "cert_path": "certs/devices/device-001/device-001.crt",
+    "key_path": "certs/devices/device-001/device-001.key",
+    "ca_cert_path": "certs/devices/device-001/ca.crt"
+  },
+  {
+    "device_id": "device-002",
+    "cert_path": "certs/devices/device-002/device-002.crt",
+    "key_path": "certs/devices/device-002/device-002.key",
+    "ca_cert_path": "certs/devices/device-002/ca.crt"
+  },
+  {
+    "device_id": "device-003",
+    "cert_path": "certs/devices/device-003/device-003.crt",
+    "key_path": "certs/devices/device-003/device-003.key",
+    "ca_cert_path": "certs/devices/device-003/ca.crt"
+  },
+  {
+    "device_id": "gateway-001",
+    "cert_path": "certs/devices/gateway-001/gateway-001.crt",
+    "key_path": "certs/devices/gateway-001/gateway-001.key",
+    "ca_cert_path": "certs/devices/gateway-001/ca.crt"
+  }
+]
