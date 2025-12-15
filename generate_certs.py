@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 os.makedirs("certs", exist_ok=True)
 os.makedirs("certs/ca", exist_ok=True)
 os.makedirs("certs/devices", exist_ok=True)
+os.makedirs("certs/server", exist_ok=True)
 
 def generate_private_key(key_size=2048):
     """生成私钥"""
@@ -187,6 +188,90 @@ def create_device_certificate(device_id, ca_cert, ca_key, ip_addresses=None, dns
     
     return device_cert, device_key
 
+def create_server_certificate(server_name, ca_cert, ca_key, ip_addresses=None, dns_names=None):
+    """创建服务器证书"""
+    print(f"正在生成服务器证书: {server_name}...")
+    
+    # 生成服务器私钥
+    server_key = generate_private_key()
+    
+    # 服务器证书信息
+    subject = x509.Name([
+        x509.NameAttribute(NameOID.COUNTRY_NAME, "CN"),
+        x509.NameAttribute(NameOID.STATE_OR_PROVINCE_NAME, "Beijing"),
+        x509.NameAttribute(NameOID.LOCALITY_NAME, "Beijing"),
+        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Test Server"),
+        x509.NameAttribute(NameOID.COMMON_NAME, server_name),
+    ])
+    
+    # 构建证书
+    builder = x509.CertificateBuilder().subject_name(
+        subject
+    ).issuer_name(
+        ca_cert.subject
+    ).public_key(
+        server_key.public_key()
+    ).serial_number(
+        x509.random_serial_number()
+    ).not_valid_before(
+        datetime.utcnow()
+    ).not_valid_after(
+        datetime.utcnow() + timedelta(days=365)  # 1年有效期
+    ).add_extension(
+        x509.BasicConstraints(ca=False, path_length=None),
+        critical=True,
+    ).add_extension(
+        x509.KeyUsage(
+            key_cert_sign=False,
+            crl_sign=False,
+            digital_signature=True,
+            key_encipherment=True,
+            content_commitment=False,
+            data_encipherment=True,
+            key_agreement=False,
+            encipher_only=False,
+            decipher_only=False,
+        ),
+        critical=True,
+    ).add_extension(
+        x509.ExtendedKeyUsage([
+            x509.ExtendedKeyUsageOID.SERVER_AUTH,
+        ]),
+        critical=True,
+    )
+    
+    # 添加SAN扩展（Subject Alternative Names）
+    san_list = []
+    if ip_addresses:
+        for ip in ip_addresses:
+            san_list.append(x509.IPAddress(ip))
+    if dns_names:
+        for dns in dns_names:
+            san_list.append(x509.DNSName(dns))
+    
+    # 如果没有提供SAN，至少添加CN作为DNS名称
+    if not san_list:
+        san_list.append(x509.DNSName(server_name))
+    
+    builder = builder.add_extension(
+        x509.SubjectAlternativeName(san_list),
+        critical=False,
+    )
+    
+    server_cert = builder.sign(ca_key, hashes.SHA256())
+    
+    # 保存服务器证书和私钥
+    save_certificate(server_cert, f"certs/server/{server_name}.crt")
+    save_private_key(server_key, f"certs/server/{server_name}.key")
+    
+    # 保存CA证书副本（方便使用）
+    save_certificate(ca_cert, f"certs/server/ca.crt")
+    
+    print(f"✓ 服务器证书已生成: certs/server/{server_name}.crt")
+    print(f"✓ 服务器私钥已生成: certs/server/{server_name}.key")
+    
+    return server_cert, server_key
+
 def verify_device_certificate(device_cert_path, ca_cert_path):
     """
     验证设备证书是否由指定的CA签发
@@ -267,6 +352,18 @@ def main():
     ca_cert, ca_key = create_ca_certificate()
     print()
     
+    # 创建服务器证书
+    print("正在生成服务器证书...")
+    print()
+    create_server_certificate(
+        "server",
+        ca_cert,
+        ca_key,
+        ip_addresses=[ipaddress.ip_address("127.0.0.1"), ipaddress.ip_address("0.0.0.0")],
+        dns_names=["localhost", "server.local", "*.local"]
+    )
+    print()
+    
     # 创建测试设备证书
     devices = [
         {
@@ -324,6 +421,10 @@ def main():
     print("    ca/")
     print("      ca.crt          - CA证书")
     print("      ca.key          - CA私钥")
+    print("    server/")
+    print("      server.crt      - 服务器证书")
+    print("      server.key      - 服务器私钥")
+    print("      ca.crt          - CA证书副本")
     print("    devices/")
     print("      device-001/     - 设备1证书")
     print("      device-002/     - 设备2证书")
